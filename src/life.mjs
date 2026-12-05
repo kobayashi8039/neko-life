@@ -33,7 +33,7 @@ function enrich(s){
  let v={...s,version:2,simAt:s.last,actionSince:s.last,actionUntil:s.last+10*60000,seed,
  health:90,bladder:30,bond:Math.round((s.trust+s.affection)/2),lonely:25,
  personality:{},preferences:{},memory:[],lastCare:{},lastEvent:'',events:0,
- stats:{transitions:0,minutes:Object.fromEntries(actions.map(k=>[k,0]))}};
+ recentActions:{},stats:{transitions:0,minutes:Object.fromEntries(actions.map(k=>[k,0]))}};
  for(const k of traits)v.personality[k]=Math.round(30+random(v)*40);
  for(const k of zones)v.preferences[k]=Math.round((k==='belly'?25:k==='back'?62:72)+(random(v)-.5)*18);
  return v;
@@ -48,7 +48,7 @@ export function valid(s){
  Number.isInteger(s.seed)&&s.seed>=0&&s.seed<=0xffffffff&&traits.every(k=>bounds(s.personality?.[k]))&&zones.every(k=>bounds(s.preferences?.[k]))&&
  Array.isArray(s.memory)&&s.memory.length<=40&&s.memory.every(x=>x&&timestamp(x.t)&&typeof x.kind==='string'&&typeof x.ok==='boolean'&&typeof x.zone==='string')&&
  !!s.lastCare&&typeof s.lastCare==='object'&&!Array.isArray(s.lastCare)&&Object.keys(s.lastCare).length<=12&&Object.values(s.lastCare).every(timestamp)&&
- typeof s.lastEvent==='string'&&Number.isSafeInteger(s.events)&&s.events>=0&&Number.isSafeInteger(s.stats?.transitions)&&s.stats.transitions>=0&&actions.every(k=>Number.isFinite(s.stats?.minutes?.[k])&&s.stats.minutes[k]>=0);
+ !!s.recentActions&&typeof s.recentActions==='object'&&Object.keys(s.recentActions).every(k=>actions.includes(k)&&timestamp(s.recentActions[k]))&&typeof s.lastEvent==='string'&&Number.isSafeInteger(s.events)&&s.events>=0&&Number.isSafeInteger(s.stats?.transitions)&&s.stats.transitions>=0&&actions.every(k=>Number.isFinite(s.stats?.minutes?.[k])&&s.stats.minutes[k]>=0);
 }
 // Keep existing logs, goals, identity and all v1 metrics; version 2 is validated before use.
 export function migrate(s){if(!valid(s))return null;return s.version===2?s:enrich(JSON.parse(JSON.stringify(s)))}
@@ -72,15 +72,15 @@ export function scores(s,t=s.last){
  toilet:available(s,'toilet')?(s.bladder||0)*1.34-(100-s.litter)*.18:-1,
  hide:s.stress*1.22+p.sensitivity*.18+ref*5,
  play:s.play*.84+a*19+p.energy*.25-s.sleep*.38-s.stress*.38,
- approach:(s.lonely||0)*.74+s.trust*.25+p.sociability*.24-s.touch*.7-s.stress*.45-ref*7,
- groom:22+(100-s.comfort)*.23+s.touch*.13-s.sleep*.24,
- watch:23+p.curiosity*.27+a*10-s.stress*.25,
- rest:36+(1-a)*8
+ approach:(s.lonely||0)*.70+s.trust*.18+p.sociability*.18-s.touch*.7-s.stress*.45-ref*7,
+ groom:40+(100-s.comfort)*.23+s.touch*.13-s.sleep*.16,
+ watch:36+p.curiosity*.29+a*12-s.stress*.25,
+ rest:43+(1-a)*8
  };
 }
 function start(s,k,t,announce=true){
  const old=s.action,sp=specs[k],minutes=sp.min+Math.round(random(s)*(sp.max-sp.min));
- s.action=k;s.actionSince=t;s.actionUntil=t+minutes*60000;
+ s.recentActions[old]=t;s.action=k;s.actionSince=t;s.actionUntil=t+minutes*60000;
  if(old!==k){s.stats.transitions++;if(announce)log(s,sp.label,t)}
 }
 function decide(s,t){
@@ -92,7 +92,7 @@ function decide(s,t){
   const done=s.action==='sleep'&&s.sleep<20||s.action==='eat'&&s.hunger<18||s.action==='drink'&&s.thirst<15||s.action==='toilet'&&s.bladder<18||s.action==='hide'&&s.stress<20;
   if(!done)return;
  }
- const ranked=Object.entries(scores(s,t)).filter(([k,v])=>v>=0&&available(s,k)).map(([k,v])=>[k,v+(k==='rest'?0:random(s)*8)-(k===s.action?15:0)]).sort((a,b)=>b[1]-a[1]);
+ const ranked=Object.entries(scores(s,t)).filter(([k,v])=>v>=0&&available(s,k)).map(([k,v])=>[k,v+(k==='rest'?0:random(s)*8)-(k===s.action?15:0)-(['play','approach','groom','watch','rest'].includes(k)&&Number.isFinite(s.recentActions[k])?Math.max(0,24-(t-s.recentActions[k])/60000*.4):0)]).sort((a,b)=>b[1]-a[1]);
  start(s,urgent||ranked[0]?.[0]||'rest',t);
 }
 function dailyEvent(s,t){
@@ -114,14 +114,14 @@ function tick(s,minutes,t){
  dailyEvent(s,t);normalize(s);decide(s,t);
  const k=s.action;s.stats.minutes[k]+=minutes;
  if(k==='sleep'){s.sleep-=9*h;s.stress-=3*h}
- if(k==='eat'){let q=Math.min(s.food,36*h,s.hunger);s.food-=q;s.hunger-=q}
- if(k==='drink'){let q=Math.min(s.water,44*h,s.thirst);s.water-=q;s.thirst-=q;s.bladder+=q*.3}
+ if(k==='eat'){let q=Math.min(s.food,100*h,s.hunger);s.food-=q;s.hunger-=q}
+ if(k==='drink'){let q=Math.min(s.water,120*h,s.thirst);s.water-=q;s.thirst-=q;s.bladder+=q*.3}
  if(k==='toilet'){let q=Math.min(s.bladder,620*h);s.bladder-=q;s.litter-=q*.24;if(s.litter<15)s.stress+=4*h}
  if(k==='play'){s.play-=21*h;s.sleep+=4*h}
  if(k==='hide'){s.stress-=8*h;s.touch-=7*h}
  if(k==='groom'){s.stress-=3*h;s.comfort+=4*h}
  if(k==='watch')s.play-=5*h;
- if(k==='approach'){s.lonely-=11*h;s.comfort+=2*h}
+ if(k==='approach'){s.lonely-=22*h;s.comfort+=2*h}
  let strain=Math.max(0,s.hunger-75)+Math.max(0,s.thirst-70)+Math.max(0,s.bladder-85)+Math.max(0,s.stress-70);
  s.health+=strain>0?-Math.min(2,strain*.028)*h:.65*h;
  s.health=Math.max(25,s.health); // No death or permanent punishment.
