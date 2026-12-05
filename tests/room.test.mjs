@@ -11,7 +11,7 @@ test('all actions render without mutating life state; reduced motion and cleanup
  const init=new Function('document','Path2D','matchMedia','requestAnimationFrame','cancelAnimationFrame',source.replace('export function room','function room')+'\nreturn room')(document,Path2D,()=>({matches:reduced}),cb=>{queued=cb;return 1},()=>{queued=null});
  const s={action:'rest',food:70,water:80};const canvas={getContext:ctx};
  const stop=init(canvas,()=>s);let ms=0;
- for(const action of ['rest','sleep','eat','drink','hide','play','approach','invalid']){
+ for(const action of ['rest','sleep','eat','drink','hide','play','approach','groom','watch','toilet','invalid']){
   s.action=action;const snapshot=JSON.stringify(s);
   for(let i=0;i<180;i++){const cb=queued;queued=null;cb(ms+=34)}
   assert.equal(JSON.stringify(s),snapshot);
