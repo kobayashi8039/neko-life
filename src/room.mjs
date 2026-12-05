@@ -89,7 +89,7 @@ function rugLayer(){return layer((g,{r,e,l,p})=>{
  p('M8 231L90 226 99 255 15 261Z','#5c4658');p('M11 232L88 228 96 253 17 258Z','#8c777c');for(let i=0;i<200;i++)r(14+R()*77,233+R()*19,1.5,.7,'#c6a99a44');
  l(269,250,291,223,'#4c3745',2.5);l(269,249,291,222,'#c69b72',1.5);l(268,250,259,251,'#e3b49a');p('M259 251Q249 237 242 248Q242 258 259 251Z','#b67c83');p('M258 251Q244 245 237 253Q243 263 258 251Z','#dbc1bd');l(239,254,259,251,'#8a6678');
 })}
-const destinations={rest:[184,223],sleep:[184,223],play:[216,224],approach:[184,242],eat:[62,235],drink:[106,244],hide:[112,180]};
+const destinations={rest:[184,223],sleep:[184,223],play:[216,224],approach:[184,242],eat:[62,235],drink:[106,244],hide:[112,180],groom:[184,223],watch:[165,175],toilet:[290,218]};
 function catSprite(pose,frame){
  // Alpha sprites are generated once per pose/frame at the same resolution as the scene.
  const c=surface(216,156),g=c.getContext('2d');g.scale(S,S);g.translate(72,83);
@@ -155,7 +155,9 @@ export function room(canvas,state){
   g.save();g.scale(S,S);({r,e,l,p,glow}=painter(g));
   // Food/water are stateful and drawn over the cached scene.
   for(const [x,y,amount,water] of [[31,237,s.food,false],[75,246,s.water,true]]){e(x,y+5,19,5,'#48354399');p('M'+(x-17)+' '+(y-4)+'H'+(x+17)+'L'+(x+13)+' '+(y+6)+'Q'+x+' '+(y+10)+' '+(x-13)+' '+(y+6)+'Z',water?'#7296a6':'#b48a84','#4b4055');e(x,y-4,17,5,'#e3c4ad');e(x,y-4,14,3.5,amount>0?(water?'#547f9f':'#805844'):'#685566');if(amount>0&&water){l(x-10,y-4,x+8,y-4,'#bcdce2');r(x+4,y-6,4,1,'#e4e7d9')}if(amount>0&&!water){const f=rng(52);for(let i=0;i<Math.ceil(amount*.25);i++)r(x-12+f()*24,y-6+f()*4,1.8,1.3,['#d4a171','#ae764f','#f2bd82'][i%3])}}
-  let pose=moving?'walk':action==='sleep'?'sleep':action==='eat'||action==='drink'?action:action==='approach'?'sit':action==='play'?'play':action==='rest'?(t%42>38?'stretch':t%42>32?'groom':'rest'):'rest';
+  // Litter tray is a distinct destination; no explicit elimination animation.
+  p('M303 210H345L352 227H299Z','#4c3e53');p('M307 211H342L346 222H303Z','#b69e96');p('M308 213H341L344 220H305Z','#8c7c82');for(let j=0;j<12;j++)r(308+j*3,215+j%3,1,1,'#cab4a4');
+  let pose=moving?'walk':action==='groom'?'groom':action==='watch'||action==='toilet'?'sit':action==='sleep'?'sleep':action==='eat'||action==='drink'?action:action==='approach'?'sit':action==='play'?'play':action==='rest'?(t%42>38?'stretch':'rest'):'rest';
   let n=reduced?0:Math.floor(t*(moving?9:pose==='play'?8:5))%12;
   let bounce=!moving&&action==='play'&&!reduced?Math.abs(Math.sin(t*3))*2:0;
   let px=pos[0],py=pos[1]-bounce;
