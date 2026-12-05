@@ -15,16 +15,17 @@ function painter(g){
  return {r,p,e,l,grad,glow};
 }
 function layer(draw){const c=surface(),g=c.getContext('2d');g.scale(S,S);draw(g,painter(g));return c}
-function skyLayer(){return layer((g,{r,l,grad})=>{
- const R=rng(342);
- r(0,0,360,280,'#151c35');r(88,9,184,145,grad(0,9,0,154,[[0,'#10192f'],[.5,'#263958'],[1,'#435577']]));
+function skyLayer(phase='night'){return layer((g,{r,l,grad,e})=>{
+ const R=rng(342),night=phase==='night';const colors={night:['#10192f','#263958','#435577'],dawn:['#667f9f','#cf9a9e','#f6c5a0'],day:['#74a8d2','#b0d5e8','#e1e4d7'],dusk:['#57557e','#b77d92','#efb18b']}[phase];
+ r(0,0,360,280,'#151c35');r(88,9,184,145,grad(0,9,0,154,[[0,colors[0]],[.5,colors[1]],[1,colors[2]]]));
+ if(phase==='day'||phase==='dawn'||phase==='dusk'){e(phase==='dawn'?118:phase==='dusk'?245:211,phase==='day'?24:64,12,12,phase==='day'?'#fff5d1':'#ffd0a5')}else{e(236,31,9,9,'#dbe2dc');e(240,27,8,8,colors[0]);for(let i=0;i<22;i++)r(94+R()*170,12+R()*52,.7,.7,'#dde4ef99')}
  // Low clouds, distant skyline, illuminated windows, elevated railway.
  for(let i=0;i<165;i++){let x=90+R()*180,y=10+R()*90;r(x,y,5+R()*23,.7,['#27395144','#53618325','#31446344'][i%3])}
  for(let depth=0;depth<3;depth++){
   let x=90;while(x<270){let w=5+R()*15,h=14+R()*73+depth*5,y=148-h;
-   r(x,y,w,h,['#34455e','#27364e','#192b42'][depth]);r(x,y,w,1,['#51607a','#3d516a','#42516a'][depth]);
+   r(x,y,w,h,(night?['#34455e','#27364e','#192b42']:phase==='day'?['#8aa1ae','#718a9e','#566e85']:['#80758b','#655d77','#454c68'])[depth]);r(x,y,w,1,['#51607a','#3d516a','#42516a'][depth]);
    if(R()>.6){r(x+w*.6,y-4,1,4,'#60728e');r(x+w*.6,y-5,1,1,'#c78982')}
-   for(let yy=y+4;yy<145;yy+=5)for(let xx=x+2;xx<x+w-1;xx+=4)if(R()>.62)r(xx,yy,1.5,2,['#728ea4','#c8a57e','#e4c49b','#617790'][Math.floor(R()*4)]);
+   for(let yy=y+4;yy<145;yy+=5)for(let xx=x+2;xx<x+w-1;xx+=4)if(R()>.62)r(xx,yy,1.5,2,(night?['#728ea4','#c8a57e','#e4c49b','#617790']:['#9eb0ba','#a9b3bd','#788c9f','#9ba1a8'])[Math.floor(R()*4)]);
    x+=w+1+R()*3;
   }
  }
@@ -136,21 +137,22 @@ function catSprite(pose,frame){
  if(pose==='drink'&&frame%3===0)r(0,15,2,2,'#cf9cab');
  g.restore();return c
 }
-export function room(canvas,state){
+export function room(canvas,state,environment=()=>({phase:'night',weather:'rain',rain:true,light:0})){
  canvas.width=W;canvas.height=H;const g=canvas.getContext('2d');g.imageSmoothingEnabled=false;
- const sky=skyLayer(),interior=interiorLayer(),rug=rugLayer(),R=rng(919),drops=Array.from({length:85},()=>({x:92+R()*175,y:R()*133,v:28+R()*50,len:2+R()*5})),dust=Array.from({length:22},()=>[R()*160,R()*180,R()*4]);
+ const skies=new Map(),interior=interiorLayer(),rug=rugLayer(),R=rng(919),drops=Array.from({length:85},()=>({x:92+R()*175,y:R()*133,v:28+R()*50,len:2+R()*5})),dust=Array.from({length:22},()=>[R()*160,R()*180,R()*4]);
  const sprites=new Map();let pos=[184,223],facing=1,last=-100,prev=0,elapsed=0,raf=0,stopped=false;
  const getSprite=(pose,n)=>{const k=pose+':'+n;if(!sprites.has(k))sprites.set(k,catSprite(pose,n));return sprites.get(k)};
  function frame(ms){
   if(stopped)return;
   if(ms-last<33){raf=requestAnimationFrame(frame);return}
-  const dt=Math.min(.1,Math.max(0,(ms-(prev||ms))/1000));prev=ms;last=ms;const reduced=reducedMotion();if(!reduced)elapsed+=dt;const t=elapsed,s=state();
+  const dt=Math.min(.1,Math.max(0,(ms-(prev||ms))/1000));prev=ms;last=ms;const reduced=reducedMotion();if(!reduced)elapsed+=dt;const t=elapsed,s=state(),env=environment();if(!skies.has(env.phase))skies.set(env.phase,skyLayer(env.phase));const sky=skies.get(env.phase);
   const action=Object.hasOwn(destinations,s.action)?s.action:'rest',target=destinations[action],dx=target[0]-pos[0],dy=target[1]-pos[1],dist=Math.hypot(dx,dy);let moving=dist>1.3&&!reduced;
   if(moving){let speed=action==='play'?46:30,k=Math.min(1,dt*speed/dist);pos[0]+=dx*k;pos[1]+=dy*k;if(Math.abs(dx)>1)facing=dx<0?-1:1}else{pos=target.slice();facing=action==='eat'||action==='drink'?-1:1}
   g.setTransform(1,0,0,1,0,0);g.drawImage(sky,0,0);g.save();g.scale(S,S);let {r,e,l,p,glow}=painter(g);
   g.save();g.beginPath();g.rect(91,9,178,133);g.clip();
-  for(const d of drops){let y=9+(d.y+t*d.v)%133;l(d.x,y,d.x-1.5,y+d.len,'#9fc4e262',.7);r(d.x-1,y+d.len,1,.65,'#d2deef55')}
-  for(let i=0;i<8;i++){let x=99+i*22,y=11+(i*31+t*7)%127;l(x,y,x,y+12,'#83aac53b',.7);r(x,y+13,1.3,2,'#c6dbed77')}
+  if(env.weather==='cloudy'||env.rain)r(91,9,178,133,env.phase==='night'?'#677d9528':'#8293aa60');
+  if(env.rain)for(const d of drops){let y=9+(d.y+t*d.v)%133;l(d.x,y,d.x-1.5,y+d.len,'#9fc4e262',.7);r(d.x-1,y+d.len,1,.65,'#d2deef55')}
+  if(env.rain)for(let i=0;i<8;i++){let x=99+i*22,y=11+(i*31+t*7)%127;l(x,y,x,y+12,'#83aac53b',.7);r(x,y+13,1.3,2,'#c6dbed77')}
   g.restore();g.restore();g.drawImage(interior,0,0);g.drawImage(rug,0,0);
   g.save();g.scale(S,S);({r,e,l,p,glow}=painter(g));
   // Food/water are stateful and drawn over the cached scene.
@@ -165,10 +167,16 @@ export function room(canvas,state){
   if(action==='hide'&&!moving){g.save();g.beginPath();g.rect(99,136,23,28);g.clip();g.translate(92,163);g.scale(.65,.65);g.drawImage(getSprite('sit',n),-72,-83,144,104);g.restore()}else{e(px,py+3,pose==='sit'?29:48,pose==='sleep'?7:9,'#52405277');g.save();g.translate(Math.round(px*S)/S,Math.round(py*S)/S);g.scale(facing,1);g.drawImage(getSprite(pose,n),-72,-83,144,104);g.restore()}
   if(action==='sleep'&&!reduced){for(let i=0;i<2;i++){let z=(t*6+i*12)%25,x=px+35+z*.35,y=py-25-z;l(x,y,x+3,y,'#ebd6c4aa');l(x+3,y,x,y+3,'#ebd6c4aa');l(x,y+3,x+3,y+3,'#ebd6c4aa')}}
   if(action==='drink'&&!moving){let a=2+(t*4)%4;e(75,242,a,1,'#d2e8e655')}
+  // Daylight, dusk and dawn have different ambient color and window light.
+  if(env.phase!=='night'){
+   r(0,145,360,135,glow(180,142,170,[[0,env.phase==='day'?(env.weather==='clear'?'#fff3d94a':'#d4e3f02e'):env.phase==='dawn'?'#ffcba135':'#e7a27b35'],[1,'#ffe0b000']]));
+   r(0,0,360,280,env.phase==='day'?'#c4e1ef1e':env.phase==='dawn'?'#ffd2b51a':'#ffad941b');
+   if(env.weather==='clear') {p('M100 151H170L248 258H181Z','#ffedbd1b');p('M184 151H260L343 258H269Z','#ffedbd1b')}
+  }
   // Front edge vignette and warm airborne dust; no expensive full-frame pixel loops.
-  r(0,0,360,280,glow(180,143,227,[[0,'#21192b00'],[.62,'#21192b00'],[1,'#1b172f66']]));
+  r(0,0,360,280,glow(180,143,227,[[0,'#21192b00'],[.62,'#21192b00'],[1,env.phase==='day'?'#1b172f26':'#1b172f66']]));
   for(const [x,y,v] of dust)r(x+Math.sin(t*.5+y)*2,20+(y-t*(1+v*.25)+18000)%180,.7,.7,'#ffe0b36b');
   g.restore();raf=requestAnimationFrame(frame);
  }
- raf=requestAnimationFrame(frame);return()=>{stopped=true;cancelAnimationFrame(raf);sprites.clear()};
+ raf=requestAnimationFrame(frame);return()=>{stopped=true;cancelAnimationFrame(raf);sprites.clear();skies.clear()};
 }

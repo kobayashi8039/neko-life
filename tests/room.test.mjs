@@ -10,13 +10,14 @@ test('all actions render without mutating life state; reduced motion and cleanup
  class Path2D{constructor(d){assert.equal(typeof d,'string');assert.doesNotMatch(d,/NaN|undefined|Infinity/)}}
  const init=new Function('document','Path2D','matchMedia','requestAnimationFrame','cancelAnimationFrame',source.replace('export function room','function room')+'\nreturn room')(document,Path2D,()=>({matches:reduced}),cb=>{queued=cb;return 1},()=>{queued=null});
  const s={action:'rest',food:70,water:80};const canvas={getContext:ctx};
- const stop=init(canvas,()=>s);let ms=0;
+ let env={phase:'night',weather:'rain',rain:true,light:0};const stop=init(canvas,()=>s,()=>env);let ms=0;
  for(const action of ['rest','sleep','eat','drink','hide','play','approach','groom','watch','toilet','invalid']){
   s.action=action;const snapshot=JSON.stringify(s);
   for(let i=0;i<180;i++){const cb=queued;queued=null;cb(ms+=34)}
   assert.equal(JSON.stringify(s),snapshot);
  }
+ for(const phase of ['dawn','day','dusk','night'])for(const weather of ['clear','cloudy','rain']){env={phase,weather,rain:weather==='rain',light:phase==='day'?1:0};queued(ms+=34)}
  assert.deepEqual([canvas.width,canvas.height],[540,420]);
- assert.ok(created<=3+9*12,'bounded sprite cache');
+ assert.ok(created<=6+9*12,'bounded sprite cache');
  reduced=true;queued(ms+=34);stop();assert.equal(queued,null);
 });
