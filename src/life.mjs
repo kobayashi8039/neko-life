@@ -113,7 +113,7 @@ function tick(s,minutes,t){
  if(s.hunger>85||s.thirst>85||s.bladder>90)s.stress+=2*h;
  dailyEvent(s,t);normalize(s);decide(s,t);
  const k=s.action;s.stats.minutes[k]+=minutes;
- if(k==='sleep'){s.sleep-=22*h;s.stress-=3*h}
+ if(k==='sleep'){s.sleep-=9*h;s.stress-=3*h}
  if(k==='eat'){let q=Math.min(s.food,36*h,s.hunger);s.food-=q;s.hunger-=q}
  if(k==='drink'){let q=Math.min(s.water,44*h,s.thirst);s.water-=q;s.thirst-=q;s.bladder+=q*.3}
  if(k==='toilet'){let q=Math.min(s.bladder,620*h);s.bladder-=q;s.litter-=q*.24;if(s.litter<15)s.stress+=4*h}
@@ -171,7 +171,7 @@ export function care(s,id,t=s.last,zone='head'){
   if(s.action==='sleep'||s.action==='hide'||s.sleep>78||s.stress>58||s.play<12){ok=false;msg='今は遊ぶ気分ではないみたい。'}
   else{s.play-=13;s.sleep+=5;s.sym+=10;s.affection+=.9;s.bond+=.15;s.lonely-=8;s.goals.play++;start(s,'play',t,false);msg='おもちゃを追いかけて遊んだ。'}
  }else{
-  s.touch-=12;s.stress-=4;if(ref>0||s.action==='sleep'||s.action==='hide'){s.trust+=.3;s.bond+=.2}
+  s.touch-=12;s.stress-=4;if((ref>0||s.action==='sleep'||s.action==='hide')&&(!s.lastCare.restReward||t-s.lastCare.restReward>=3600000)){s.trust+=.3;s.bond+=.2;s.lastCare.restReward=t}
   msg='猫のペースを尊重して静かに見守った。';
  }
  if(record){remember(s,id,ok,id==='pet'||id==='brush'?zone:'',t);log(s,msg,t)}
