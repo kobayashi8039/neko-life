@@ -73,9 +73,9 @@ export function scores(s,t=s.last){
  hide:s.stress*1.22+p.sensitivity*.18+ref*5,
  play:s.play*.84+a*19+p.energy*.25-s.sleep*.38-s.stress*.38,
  approach:(s.lonely||0)*.70+s.trust*.18+p.sociability*.18-s.touch*.7-s.stress*.45-ref*7,
- groom:40+(100-s.comfort)*.23+s.touch*.13-s.sleep*.16,
+ groom:51+(100-s.comfort)*.23+s.touch*.13-s.sleep*.16,
  watch:36+p.curiosity*.29+a*12-s.stress*.25,
- rest:43+(1-a)*8
+ rest:49+(1-a)*8
  };
 }
 function start(s,k,t,announce=true){
@@ -92,7 +92,7 @@ function decide(s,t){
   const done=s.action==='sleep'&&s.sleep<20||s.action==='eat'&&s.hunger<18||s.action==='drink'&&s.thirst<15||s.action==='toilet'&&s.bladder<18||s.action==='hide'&&s.stress<20;
   if(!done)return;
  }
- const ranked=Object.entries(scores(s,t)).filter(([k,v])=>v>=0&&available(s,k)).map(([k,v])=>[k,v+(k==='rest'?0:random(s)*8)-(k===s.action?15:0)-(['play','approach','groom','watch','rest'].includes(k)&&Number.isFinite(s.recentActions[k])?Math.max(0,24-(t-s.recentActions[k])/60000*.4):0)]).sort((a,b)=>b[1]-a[1]);
+ const ranked=Object.entries(scores(s,t)).filter(([k,v])=>v>=0&&available(s,k)).map(([k,v])=>[k,v+(k==='rest'?0:random(s)*8)+( ['groom','watch','rest'].includes(k)?Math.min(22,Math.max(0,(t-(s.recentActions[k]??s.created))/3600000)*3):0)-(k===s.action?15:0)-(['play','approach','groom','watch','rest'].includes(k)&&Number.isFinite(s.recentActions[k])?Math.max(0,24-(t-s.recentActions[k])/60000*.4):0)]).sort((a,b)=>b[1]-a[1]);
  start(s,urgent||ranked[0]?.[0]||'rest',t);
 }
 function dailyEvent(s,t){
