@@ -89,7 +89,7 @@ function rugLayer(){return layer((g,{r,e,l,p})=>{
  p('M8 231L90 226 99 255 15 261Z','#5c4658');p('M11 232L88 228 96 253 17 258Z','#8c777c');for(let i=0;i<200;i++)r(14+R()*77,233+R()*19,1.5,.7,'#c6a99a44');
  l(269,250,291,223,'#4c3745',2.5);l(269,249,291,222,'#c69b72',1.5);l(268,250,259,251,'#e3b49a');p('M259 251Q249 237 242 248Q242 258 259 251Z','#b67c83');p('M258 251Q244 245 237 253Q243 263 258 251Z','#dbc1bd');l(239,254,259,251,'#8a6678');
 })}
-const destinations={rest:[184,223],sleep:[184,223],play:[216,224],approach:[184,242],eat:[50,235],drink:[88,244],hide:[112,180]};
+const destinations={rest:[184,223],sleep:[184,223],play:[216,224],approach:[184,242],eat:[62,235],drink:[106,244],hide:[112,180]};
 function catSprite(pose,frame){
  // Alpha sprites are generated once per pose/frame at the same resolution as the scene.
  const c=surface(216,156),g=c.getContext('2d');g.scale(S,S);g.translate(72,83);
@@ -160,8 +160,7 @@ export function room(canvas,state){
   let bounce=!moving&&action==='play'&&!reduced?Math.abs(Math.sin(t*3))*2:0;
   let px=pos[0],py=pos[1]-bounce;
   if(action==='hide'&&!moving){px=112;py=175}
-  e(px,py+3,pose==='sit'?29:48,pose==='sleep'?7:9,'#52405277');
-  g.save();g.translate(Math.round(px*S)/S,Math.round(py*S)/S);g.scale(facing,1);g.drawImage(getSprite(pose,n),-72,-83,144,104);g.restore();
+  if(action==='hide'&&!moving){g.save();g.beginPath();g.rect(99,136,23,28);g.clip();g.translate(92,163);g.scale(.65,.65);g.drawImage(getSprite('sit',n),-72,-83,144,104);g.restore()}else{e(px,py+3,pose==='sit'?29:48,pose==='sleep'?7:9,'#52405277');g.save();g.translate(Math.round(px*S)/S,Math.round(py*S)/S);g.scale(facing,1);g.drawImage(getSprite(pose,n),-72,-83,144,104);g.restore()}
   if(action==='sleep'&&!reduced){for(let i=0;i<2;i++){let z=(t*6+i*12)%25,x=px+35+z*.35,y=py-25-z;l(x,y,x+3,y,'#ebd6c4aa');l(x+3,y,x,y+3,'#ebd6c4aa');l(x,y+3,x+3,y+3,'#ebd6c4aa')}}
   if(action==='drink'&&!moving){let a=2+(t*4)%4;e(75,242,a,1,'#d2e8e655')}
   // Front edge vignette and warm airborne dust; no expensive full-frame pixel loops.
