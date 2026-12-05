@@ -1,0 +1,30 @@
+// Original low-resolution pixel scene, no 3D models or image dependencies.
+export function room(canvas,state){const g=canvas.getContext('2d');g.imageSmoothingEnabled=false;const W=360,H=280;let seed=32;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};const poly=(p,c)=>{g.fillStyle=c;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(Math.round(x),Math.round(y)):g.moveTo(Math.round(x),Math.round(y)));g.closePath();g.fill()};const ell=(x,y,a,b,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(Math.round(x),Math.round(y),a,b,0,0,Math.PI*2);g.fill()};const line=(x,y,X,Y,c,w=1)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(Math.round(x),Math.round(y));g.lineTo(Math.round(X),Math.round(Y));g.stroke()};let last=0;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(ms){if(ms-last<33){requestAnimationFrame(frame);return}last=ms;let t=reduced?0:ms/1000;let s=state();seed=32;
+r(0,0,W,H,'#302b43');r(0,0,W,159,'#42354b');r(0,150,W,6,'#211f32');poly([[0,156],[360,156],[360,280],[0,280]],'#65464a');for(let i=0;i<16;i++){let x=i*34-100;line(180+(x-180)*.35,156,x,280,'#443440',2)}for(let y of [167,182,203,233,270])line(0,y,360,y,'#4b3540');
+// rain-lit window, distant towers and warm scattered windows
+r(103,7,172,139,'#221f36');r(109,13,160,126,'#142c4b');for(let i=0;i<18;i++){let x=109+i*9,h=16+rand()*55;r(x,139-h,8,h,['#233957','#20324e','#293b60'][i%3]);for(let j=0;j<6;j++)if(rand()>.55)r(x+2,139-h+4+j*8,2,3,rand()>.5?'#eab67f':'#6b8fb0')}
+for(let i=0;i<95;i++){let x=111+rand()*156,y=14+(rand()*124+t*(25+rand()*45))%124;line(x,y,x-2,y+6,'#729bc866')}
+r(185,13,5,126,'#514557');r(109,82,160,4,'#514557');r(100,139,178,6,'#8f6d70');r(100,145,178,3,'#493647');
+// bookshelf
+r(8,20,80,132,'#563c43');r(12,24,72,124,'#211f32');for(let i=0;i<3;i++){let y=27+i*40;for(let j=0;j<9;j++){let h=12+rand()*21;r(15+j*7,y+32-h,5,h,['#8b6565','#c49771','#576580','#917986','#6d7665'][j%5]);r(15+j*7,y+34-h,5,2,'#c4ab91')}r(8,y+32,80,4,'#ac7964')}
+// lamp, picture, plant
+r(18,151,46,5,'#8f6260');r(20,156,4,27,'#372c3c');r(58,156,4,27,'#372c3c');r(37,127,4,24,'#ac825f');ell(39,117,18,17,'#a76a59');ell(39,115,14,13,'#ffc98a');ell(39,115,9,10,'#ffe5ad');r(76,69,21,29,'#a07867');r(79,72,15,23,'#6f5d71');poly([[82,88],[83,79],[88,84],[91,79],[92,90]],'#bca3a2');
+function plant(x,y,scale){r(x-7*scale,y,14*scale,11*scale,'#95665c');r(x-8*scale,y-2*scale,16*scale,4*scale,'#c19376');for(let i=0;i<11;i++){let xx=x+(rand()-.5)*27*scale,yy=y-5-rand()*28*scale;line(x,y,xx,yy,'#59654b',scale);ell(xx,yy,4*scale,2*scale,['#718758','#a5a462','#455f57'][i%3])}}
+plant(118,135,1);plant(254,135,1.2);
+// cat tower
+r(81,95,53,6,'#c39778');r(102,101,9,30,'#a7806d');r(89,130,43,39,'#b78b72');r(88,130,45,5,'#dbb28a');ell(111,151,13,12,'#392e40');r(94,168,5,17,'#8e6e65');r(123,168,5,17,'#8e6e65');r(78,185,64,5,'#c39a7f');for(let y=102;y<130;y+=3)r(102,y,9,1,'#d1aa86');
+// sofa and cushions
+r(280,120,80,65,'#59485c');r(285,125,75,30,'#817087');r(270,151,90,39,'#746379');r(275,151,85,6,'#a28ba0');r(277,190,5,11,'#392b3b');r(345,190,5,11,'#392b3b');poly([[320,125],[346,130],[343,155],[316,151]],'#b97e71');for(let i=0;i<4;i++)line(320+i*6,128,317+i*6,151,'#e4b39a');
+// warm light and woven rug
+const glow=g.createRadialGradient(40,120,1,40,120,130);glow.addColorStop(0,'#ffb76932');glow.addColorStop(1,'#ffb76900');g.fillStyle=glow;g.fillRect(0,0,200,250);ell(185,225,128,39,'#503747');ell(185,221,122,36,'#b69a99');ell(185,219,116,32,'#e2c1aa');ell(185,219,99,26,'#c7adb1');for(let i=0;i<2200;i++){let x=185+(rand()-.5)*240,y=219+(rand()-.5)*68;if(((x-185)/116)**2+((y-219)/32)**2<1)r(x,y,1+rand()*2,1,['#e6c6af','#baa0a1','#a58da0','#d9bdb0'][i%4])}
+// food and water bowls
+for(let [x,y,c,fill] of [[34,237,'#977c92','#805447'],[78,245,'#9a8499','#4a7da1']]){ell(x,y+5,19,5,'#47323e');poly([[x-18,y-5],[x+18,y-5],[x+14,y+7],[x-14,y+7]],c);ell(x,y-5,18,5,'#e4c1a7');ell(x,y-5,15,3,fill);if(x===34&&s.food>0)for(let i=0;i<20;i++)r(x-13+rand()*26,y-7+rand()*4,2,1,'#d1a069');if(x===78&&s.water>0)line(x-10,y-5,x+10,y-5,'#a7d1e0')}
+// toy
+line(253,249,282,226,'#cda679',2);ell(249,250,8,3,'#dbb0b2');ell(241,250,8,4,'#cbb6bd');
+// Cat: independent tail, body, eyes, ears; low-res drawing with flat layered shading.
+let sleeping=s.action==='sleep',playing=s.action==='play',hide=s.action==='hide',breath=Math.sin(t*(1+s.sym/50))*.9,shift=playing?Math.sin(t*2)*10:0;let x=hide?230:183+shift,y=216;g.save();g.translate(Math.round(x),y);ell(0,7,65,12,'#79677d');g.strokeStyle='#555669';g.lineWidth=13;g.lineCap='round';g.beginPath();g.moveTo(-39,0);g.bezierCurveTo(-79,13,-75,-16,-50,-8+Math.sin(t*1.7)*3);g.stroke();g.strokeStyle='#797b8f';g.lineWidth=5;g.stroke();ell(-15,-16-breath,49,26+breath,'#56596f');ell(-16,-20-breath,43,21+breath,'#808499');ell(-19,-27-breath,34,10,'#9393a5');ell(-12,-5,40,12,'#686b83');
+// front legs and head
+ell(23,6,20,8,'#45485c');ell(22,3,18,7,'#838699');ell(44,4,16,7,'#777b91');let hy=sleeping?-11:-23;g.save();g.translate(32,hy);const alert=s.stress>45||playing;poly([[-23,-6],[-28,-36],[-6,-23]],'#64667e');poly([[6,-22],[28,-35],[25,-5]],'#64667e');poly([[-23,-17],[-24,-30],[-10,-22]],'#bd929b');poly([[12,-22],[25,-29],[22,-14]],'#bd929b');ell(0,-2,28,23,'#53576d');ell(0,-5,26,22,'#9296a9');ell(-5,-12,18,11,'#a0a0b0');ell(0,9,19,10,'#a0a0ad');let blink=sleeping||(!reduced&&t%5.7>5.48);for(let ex of [-12,12]){if(blink){line(ex-6,0,ex+5,1,'#45475c',2)}else{ell(ex,-1,8,6,'#3e4656');ell(ex,-1,6,5,'#b9c581');ell(ex,-1,alert?3:2,4,'#303b43');r(ex-2,-4,2,2,'#fff4cb')}}poly([[-4,8],[4,8],[0,12]],'#7f687c');line(0,12,0,15,'#5a5368');line(-5,16,0,15,'#5a5368');line(0,15,5,16,'#5a5368');for(let i=0;i<3;i++){line(-7,10+i*3,-27,7+i*6,'#c5c0c4');line(7,10+i*3,27,7+i*6,'#c5c0c4')}g.restore();g.restore();
+// floating dust and lamp glow
+for(let i=0;i<15;i++){let x=10+rand()*165,y=(rand()*200-t*2+10000)%200;r(x,y,1,1,'#ffddad88')}requestAnimationFrame(frame)}requestAnimationFrame(frame)}
