@@ -1,4 +1,8 @@
-// NEKO LIFE 0.2 — original procedural 2D pixel artwork.
+import {roomPlay,playFeather} from './cat-play-presentation.mjs';
+import {portraitPainter} from './cat-portrait.mjs';
+import {catSprite} from './cat-motion.mjs?v=0.4.1';
+import {paintRoomDepth,paintGlassDepth,paintFeatherWand} from './room-ambience.mjs?v=0.4.1';
+// NEKO LIFE — original procedural 2D pixel artwork.
 // All static layers are rasterized once; only rain, light, objects and cat animate.
 const W=540,H=420,S=1.5;
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -46,6 +50,19 @@ function interiorLayer(){return layer((g,{r,p,e,l,grad,glow})=>{
   l(0,Y,360,Y,'#49313c');l(0,Y+1,360,Y+1,'#bc8a6c66');
  }
  for(let i=0;i<950;i++){let x=R()*360,y=156+R()*124;l(x,y,x+3+R()*19,y,'#3b273623')}
+ // Broken reflections follow the perspective of the floorboards.
+ // These stay in the cached interior, so the animation loop does not redraw them.
+ const reflections=rng(271);
+ for(let i=0;i<160;i++){
+  const y=158+reflections()*117,u=y-158,center=35+u*.42;
+  const x=center+(reflections()-.5)*(20+u*.54);
+  const tier=reflections(),w=1+reflections()*(2+u*.043);
+  r(x,y,w,u>63?1.15:.7,tier<.18?'#ffd08e38':tier<.7?'#e9aa7750':'#8b576122');
+ }
+ for(let i=0;i<46;i++){
+  const y=151+reflections()*42,x=126+reflections()*114+(y-151)*.34;
+  r(x,y,1.2+reflections()*5,.7,i%3===0?'#a1c6ee30':'#688db933');
+ }
  // Window wood, sill, curtains, and soft glass reflections.
  r(85,3,190,7,'#211c30');r(85,9,6,135,'#30283d');r(269,9,6,135,'#30283d');r(90,9,2,133,'#9a7372');r(267,9,2,133,'#a67a76');
  r(177,9,6,133,'#41394d');r(177,9,1,133,'#9b8490');r(91,79,178,5,'#42394d');r(91,79,178,1,'#b29798');
@@ -78,9 +95,13 @@ function interiorLayer(){return layer((g,{r,p,e,l,grad,glow})=>{
  p('M267 151Q267 142 275 142H281Q288 144 288 155V190H274Q267 189 267 181Z',grad(267,142,288,190,[[0,'#a18da0'],[.5,'#7b6882'],[1,'#5b4a63']]));l(270,148,270,180,'#c4a7b566');
  r(276,190,5,10,'#513843');r(348,189,5,10,'#493340');p('M311 129l24 -7 13 25 -27 10Z','#b97970');p('M315 130l18 -5 10 20 -21 8Z','#d29a83');for(let i=0;i<6;i++)l(316+i*3,131-i*.6,324+i*3,151-i*.6,'#f3c0a44d');
  p('M347 153H360V198L348 193Z','#8c9b9b');for(let y=155;y<194;y+=5)l(347,y,360,y,'#d2c7ad66');for(let x=350;x<360;x+=4)l(x,155,x,194,'#354d6266');
+ // A small rim on foreground pieces preserves their silhouette against the lamp.
+ l(79,89,135,89,'#ffe0ae90',.8);l(85,125,132,125,'#ffe2b494',.8);
+ l(13,149,60,149,'#f4c98a75',.7);l(270,150,270,177,'#e8b1a153',.8);
  // Ambient warm light pooled around the lamp; cool blue from window.
  r(0,0,200,215,glow(37,113,145,[[0,'#ffb75b38'],[.45,'#ffa76214'],[1,'#ffa76200']]));
  r(85,150,205,75,glow(180,146,110,[[0,'#85b6dc22'],[1,'#85b6dc00']]));
+ paintRoomDepth(g,{r,p,e,l});
 })}
 function rugLayer(){return layer((g,{r,e,l,p})=>{
  const R=rng(418);e(182,230,127,36,'#3b2d3c88');e(182,226,125,36,'#987778');e(182,224,123,35,'#c3a296');e(182,224,119,32,'#e0bea2');e(182,224,111,28,'#a78b91');e(182,224,105,25,'#c5a7a0');
@@ -88,83 +109,72 @@ function rugLayer(){return layer((g,{r,e,l,p})=>{
  for(let x=64;x<300;x+=4){let d=Math.sqrt(Math.max(0,1-((x-182)/124)**2));if(d>.25){l(x,224+35*d,x,227+35*d,'#dfbda7');l(x,224-35*d,x,222-35*d,'#dfbda788')}}
  // Woven mat under bowls and feather wand.
  p('M8 231L90 226 99 255 15 261Z','#5c4658');p('M11 232L88 228 96 253 17 258Z','#8c777c');for(let i=0;i<200;i++)r(14+R()*77,233+R()*19,1.5,.7,'#c6a99a44');
- l(269,250,291,223,'#4c3745',2.5);l(269,249,291,222,'#c69b72',1.5);l(268,250,259,251,'#e3b49a');p('M259 251Q249 237 242 248Q242 258 259 251Z','#b67c83');p('M258 251Q244 245 237 253Q243 263 258 251Z','#dbc1bd');l(239,254,259,251,'#8a6678');
 })}
 const destinations={rest:[184,223],sleep:[184,223],play:[216,224],approach:[184,242],eat:[62,235],drink:[106,244],hide:[112,180],groom:[184,223],watch:[165,175],toilet:[290,218]};
-function catSprite(pose,frame){
- // Alpha sprites are generated once per pose/frame at the same resolution as the scene.
- const c=surface(216,156),g=c.getContext('2d');g.scale(S,S);g.translate(72,83);
- const {r,p,e,l,grad}=painter(g),R=rng(77),t=frame/12*Math.PI*2;
- const sleep=pose==='sleep',walk=pose==='walk',sit=pose==='sit',stretch=pose==='stretch',groom=pose==='groom',low=pose==='eat'||pose==='drink',blink=frame===11||sleep;
- const outline='#35394c',shadow='#555c73',mid='#777e96',light='#a2a8bb',rim='#c0b9bb';
- const coat=grad(-12,-48,8,4,[[0,light],[.3,'#939aaf'],[.64,mid],[1,shadow]]);
- const body=sleep?'M-43 -8Q-48 -27 -32 -30Q-8 -38 19 -23Q37 -13 36 0Q13 10 -24 6Q-40 5 -43 -8Z':sit||groom?'M-29 1Q-36 -15 -22 -35Q-12 -50 4 -47Q22 -42 23 -19L27 1Q11 9 -14 8Z':stretch?'M-47 -9Q-49 -31 -35 -36Q-18 -32 -9 -18Q11 -6 40 -6L47 2H-37Z':'M-46 -14Q-49 -32 -32 -39Q-13 -46 9 -36Q30 -40 39 -24Q44 -10 24 -4Q1 1 -26 -3Q-43 -4 -46 -14Z';
- let breath=Math.sin(t)*.9;g.save();g.translate(0,breath);
- // Tail silhouette, secondary tail lighting.
- if(sleep){p('M-36 -7Q-62 -3 -55 11Q-35 23 12 9L10 4Q-31 15 -45 6Q-50 1 -34 -1Z',shadow,outline,1.4);p('M-50 7Q-34 15 -8 11',null,'#9297aa',2)}
- else{const ty=walk?Math.sin(t)*6:Math.sin(t)*3;const d='M-35 -18Q-63 -8 -62 '+(-25+ty)+'Q-60 '+(-47+ty)+' -48 '+(-40+ty);p(d,null,outline,9);p(d,null,shadow,7);p(d,null,'#9298ae',2.5)}
- // Legs behind torso; gait phase offsets front/rear.
- if(walk||low){for(let i=0;i<4;i++){let x=[-31,-17,20,33][i],dx=walk?Math.sin(t+(i%2)*Math.PI)*9:0,dy=walk?Math.max(0,Math.cos(t+(i%2)*Math.PI))*5:0;p('M'+(x-5)+' -16Q'+(x+3)+' -13 '+(x+dx+3)+' '+(1-dy)+'L'+(x+dx+9)+' '+(4-dy)+'Q'+(x+dx+8)+' '+(8-dy)+' '+(x+dx-3)+' '+(6-dy)+'Z',i%2?shadow:mid,outline,1.1)}}
- p(body,coat,outline,1.5);
- g.save();g.clip(new Path2D(body));
- // Short fur follows the contours, not arbitrary stripes.
- for(let i=0;i<360;i++){let x=-46+R()*88,y=-49+R()*57;l(x,y,x+1+R()*2.4,y+.5,['#d6cfcd22','#3c405521','#aab1c333','#e4c7b422'][i%4],.55)}
- if(!sleep&&!sit&&!groom&&!stretch)p('M-40 -27Q-23 -43 -6 -37Q-25 -31 -36 -18',null,'#c4bfc866',2);
- if(sit||groom)p('M-23 -27Q-33 -7 -15 3Q-2 7 6 1',null,'#454c6488',2.5);
- g.restore();
- if(!walk&&!low){if(stretch){p('M15 -10Q27 -5 48 -4L54 0Q56 5 45 6H15Z',mid,outline,1.3);l(41,5,46,2,shadow)}
- else if(sleep){e(22,5,17,5,shadow);e(25,3,12,4,mid)}
- else{p('M8 -17Q17 -20 20 -9L20 2Q30 6 24 9H10Q5 6 8 -2Z',mid,outline,1.2);p('M-4 -12Q4 -18 8 -8L9 4Q17 7 11 10H-2Q-7 6 -4 -2Z','#9098ae',outline,1.2);l(4,7,4,9,shadow);l(18,7,18,9,shadow)}}
- // Head with long Russian Blue ears, wedge cheeks, green almond-shaped eyes.
- let hx=sleep?19:sit||groom?13:stretch?32:31,hy=sleep?-12:sit||groom?-43:stretch?-13:low?-11:-32;
- g.translate(hx,hy);
- if(groom)g.rotate(-.23+Math.sin(t)*.10);
- if(sleep)g.rotate(.13);
- if(low)g.rotate(.16+Math.sin(t)*.045);
- const head='M-21 -8L-24 -29Q-23 -34 -19 -30L-6 -20Q1 -22 7 -20L21 -30Q25 -34 25 -28L22 -8Q26 0 19 10Q10 18 0 18Q-10 18 -20 9Q-25 1 -21 -8Z';
- p(head,grad(-12,-28,13,17,[[0,'#aab0c0'],[.42,'#9299af'],[1,'#626b84']]),outline,1.4);
- p('M-20 -25L-10 -19 -19 -9Z','#b28d99',shadow,.6);p('M21 -25L11 -19 20 -9Z','#b28d99',shadow,.6);
- p('M-21 -27L-22 -10M23 -27L21 -11',null,rim,1);
- p('M-16 -12Q-5 -19 0 -13Q6 -19 17 -12',null,'#c3c5d144',2);
- p('M-2 3Q-12 1 -13 9Q-10 15 0 14Q10 15 13 9Q12 1 2 3Z','#a2a8b8');
- for(let ex of [-11,11]){if(blink){p('M'+(ex-6)+' 0q6 4 12 -1',null,'#424958',1.5)}else{
-   p('M'+(ex-7)+' -2q7 -5 14 1q-6 8 -14 -1Z','#34434b');
-   e(ex,-.5,4.4,3.8,'#a8c286');e(ex,-.3,pose==='play'?2.8:1.6,3.3,'#2b3944');r(ex-2,-2.5,1.5,1.5,'#fff3cf');
- }}
- p('M-4 7Q0 5 4 7L0 10Z','#765c75','#4e4a61',.5);l(0,10,0,13,'#56566b',.7);p('M-6 13Q-2 15 0 13Q2 15 6 13',null,'#55566a',.7);
- for(let side of [-1,1])for(let i=0;i<3;i++){let x=side*9,y=8+i*2.2;l(x,y,side*(27+i),y+(i-1)*3,'#d5c9c5aa',.65);r(side*8,y,1,1,'#6d6e84')}
- if(groom){p('M-17 16Q-21 6 -16 3Q-11 3 -9 11L-8 20Z',mid,outline,1);l(-16,7,-13,8,'#bbc1cc')}
- if(pose==='drink'&&frame%3===0)r(0,15,2,2,'#cf9cab');
- g.restore();return c
-}
 export function room(canvas,state,environment=()=>({phase:'night',weather:'rain',rain:true,light:0})){
  canvas.width=W;canvas.height=H;const g=canvas.getContext('2d');g.imageSmoothingEnabled=false;
  const skies=new Map(),interior=interiorLayer(),rug=rugLayer(),R=rng(919),drops=Array.from({length:85},()=>({x:92+R()*175,y:R()*133,v:28+R()*50,len:2+R()*5})),dust=Array.from({length:22},()=>[R()*160,R()*180,R()*4]);
- const sprites=new Map();let pos=[184,223],facing=1,last=-100,prev=0,elapsed=0,raf=0,stopped=false;
- const getSprite=(pose,n)=>{const k=pose+':'+n;if(!sprites.has(k))sprites.set(k,catSprite(pose,n));return sprites.get(k)};
+ const sprites=new Map();let pos=[184,223],facing=1,last=-100,prev=0,elapsed=0,walkDistance=0,raf=0,stopped=false,playSince=null,playAnchor=null,playPath=null;
+ const drawPortrait=portraitPainter();
+ const paintCat=(pose,n)=>{if(!drawPortrait(g,pose,n,-72,-83,144,104))g.drawImage(getSprite(pose,n),-72,-83,144,104);};
+ const getSprite=(pose,n)=>{const k=pose+':'+n;if(!sprites.has(k))sprites.set(k,catSprite(pose,n,{surface,painter,rng,scale:S}));return sprites.get(k)};
  function frame(ms){
   if(stopped)return;
   if(ms-last<33){raf=requestAnimationFrame(frame);return}
   const dt=Math.min(.1,Math.max(0,(ms-(prev||ms))/1000));prev=ms;last=ms;const reduced=reducedMotion();if(!reduced)elapsed+=dt;const t=elapsed,s=state(),env=environment();if(!skies.has(env.phase))skies.set(env.phase,skyLayer(env.phase));const sky=skies.get(env.phase);
   const action=Object.hasOwn(destinations,s.action)?s.action:'rest',target=destinations[action],dx=target[0]-pos[0],dy=target[1]-pos[1],dist=Math.hypot(dx,dy);let moving=dist>1.3&&!reduced;
-  if(moving){let speed=action==='play'?46:30,k=Math.min(1,dt*speed/dist);pos[0]+=dx*k;pos[1]+=dy*k;if(Math.abs(dx)>1)facing=dx<0?-1:1}else{pos=target.slice();facing=action==='eat'||action==='drink'?-1:1}
+  if(moving){let speed=action==='play'?46:34,k=Math.min(1,dt*speed/dist);pos[0]+=dx*k;pos[1]+=dy*k;walkDistance+=dist*k;if(Math.abs(dx)>1)facing=dx<0?-1:1}else{pos=target.slice();facing=action==='eat'||action==='drink'?-1:1}
+  const activePlay=action==='play'&&!moving;
+  if(!activePlay){playSince=null;playAnchor=null;playPath=null;}
+  else if(playSince===null||playAnchor!==s.actionSince){playSince=t;playAnchor=s.actionSince;playPath=env.toy?.path??'low';}
+  const playTime=activePlay?t-playSince:0,play=activePlay?roomPlay(playTime,playPath,reduced):null;
   g.setTransform(1,0,0,1,0,0);g.drawImage(sky,0,0);g.save();g.scale(S,S);let {r,e,l,p,glow}=painter(g);
   g.save();g.beginPath();g.rect(91,9,178,133);g.clip();
   if(env.weather==='cloudy'||env.rain)r(91,9,178,133,env.phase==='night'?'#677d9528':'#8293aa60');
-  if(env.rain)for(const d of drops){let y=9+(d.y+t*d.v)%133;l(d.x,y,d.x-1.5,y+d.len,'#9fc4e262',.7);r(d.x-1,y+d.len,1,.65,'#d2deef55')}
+  if(env.rain)for(const d of drops){
+   const near=d.v>65,y=9+(d.y+t*d.v)%133;
+   l(d.x,y,d.x-(near?2.15:.7),y+d.len*(near?1.3:.75),near?'#a6cdf684':'#88a8d438',near?.8:.55);
+   if(near)r(d.x-2,y+d.len*1.3,.75,.65,'#d4edff77');
+  }
   if(env.rain)for(let i=0;i<8;i++){let x=99+i*22,y=11+(i*31+t*7)%127;l(x,y,x,y+12,'#83aac53b',.7);r(x,y+13,1.3,2,'#c6dbed77')}
+  paintGlassDepth({p,l},env.phase);
   g.restore();g.restore();g.drawImage(interior,0,0);g.drawImage(rug,0,0);
   g.save();g.scale(S,S);({r,e,l,p,glow}=painter(g));
+  // The toy follows the play presentation only; the owner's care input and
+  // the saved life state still come from the untouched engine.
+  const path=env.toy?.path??(play?playPath:null);
+  const shown=!!path||!!play||!!env.cue;
+  const age=play?playTime:env.toy?(ms-env.toy.at)/1000:0;
+  const feather=shown?playFeather(reduced?'still':path??'still',age):{x:259,y:251,angle:0};
+  const {x:tx,y:ty,angle}=feather;
+  if(env.props?.lamplight){
+    const warm=env.phase==='night';
+    r(0,112,190,168,glow(45,166,115,[[0,warm?'#ffb96d54':'#ffd39835'],[.35,'#f0a26831'],[1,'#ffcc7700']]));
+    e(65,248,50,9,warm?'#efb07722':'#e9b9831c');
+    r(34,129,21,2,'#ffc483b8');r(36,131,17,1,'#ffb16f79');
+  }
+  if(shown){
+    e(tx-10,ty-1,22,12,path==='high'?'#ffd49c32':'#eec3a22b');
+    const sx=tx-23,sy=ty-11;
+    l(sx-2,sy,sx+2,sy,'#fee3b5be',.8);l(sx,sy-2,sx,sy+2,'#fee3b5be',.8);
+  }
+  paintFeatherWand({e,l,p},{x:tx,y:ty,angle,gold:!!env.props?.feather});
   // Food/water are stateful and drawn over the cached scene.
   for(const [x,y,amount,water] of [[31,237,s.food,false],[75,246,s.water,true]]){e(x,y+5,19,5,'#48354399');p('M'+(x-17)+' '+(y-4)+'H'+(x+17)+'L'+(x+13)+' '+(y+6)+'Q'+x+' '+(y+10)+' '+(x-13)+' '+(y+6)+'Z',water?'#7296a6':'#b48a84','#4b4055');e(x,y-4,17,5,'#e3c4ad');e(x,y-4,14,3.5,amount>0?(water?'#547f9f':'#805844'):'#685566');if(amount>0&&water){l(x-10,y-4,x+8,y-4,'#bcdce2');r(x+4,y-6,4,1,'#e4e7d9')}if(amount>0&&!water){const f=rng(52);for(let i=0;i<Math.ceil(amount*.25);i++)r(x-12+f()*24,y-6+f()*4,1.8,1.3,['#d4a171','#ae764f','#f2bd82'][i%3])}}
   // Litter tray is a distinct destination; no explicit elimination animation.
   p('M303 210H345L352 227H299Z','#4c3e53');p('M307 211H342L346 222H303Z','#b69e96');p('M308 213H341L344 220H305Z','#8c7c82');for(let j=0;j<12;j++)r(308+j*3,215+j%3,1,1,'#cab4a4');
-  let pose=moving?'walk':action==='groom'?'groom':action==='watch'||action==='toilet'?'sit':action==='sleep'?'sleep':action==='eat'||action==='drink'?action:action==='approach'?'sit':action==='play'?'play':action==='rest'?(t%42>38?'stretch':'rest'):'rest';
-  let n=reduced?0:Math.floor(t*(moving?9:pose==='play'?8:5))%12;
-  let bounce=!moving&&action==='play'&&!reduced?Math.abs(Math.sin(t*3))*2:0;
-  let px=pos[0],py=pos[1]-bounce;
-  if(action==='hide'&&!moving){px=112;py=175}
-  if(action==='hide'&&!moving){g.save();g.beginPath();g.rect(99,136,23,28);g.clip();g.translate(92,163);g.scale(.65,.65);g.drawImage(getSprite('sit',n),-72,-83,144,104);g.restore()}else{e(px,py+3,pose==='sit'?29:48,pose==='sleep'?7:9,'#52405277');g.save();g.translate(Math.round(px*S)/S,Math.round(py*S)/S);g.scale(facing,1);g.drawImage(getSprite(pose,n),-72,-83,144,104);g.restore()}
+  const cuePose=env.cue&&action==='rest'&&!moving?(env.cue==='high'?'sit':env.cue==='low'?'stalk':'rest'):null;
+  const pose=play?.pose??cuePose??(moving?'walk':action==='groom'?'groom':action==='watch'||action==='toilet'?'sit':action==='sleep'?'sleep':action==='eat'||action==='drink'?action:action==='approach'?'sit':action==='rest'&&t%42>38?'stretch':'rest');
+  const n=play?.frame??(reduced?0:moving?Math.floor(walkDistance/2.6)%12:Math.floor(t*5)%12);
+  const lift=play?.lift??0,px=pos[0]+facing*(play?.dx??0),py=pos[1]-lift;
+  if(action==='hide'&&!moving){
+   g.save();g.beginPath();g.rect(99,136,23,28);g.clip();g.translate(92,163);g.scale(.65,.65);paintCat('sit',n);g.restore();
+  }else{
+   const groundY=pos[1],shadowWidth=pose==='sit'?29:pose==='sleep'?42:38-lift*.48;
+   e(px,groundY+2,shadowWidth,pose==='sleep'?5:5.5,lift>5?'#52405244':'#52405266');
+   if(lift<3)e(px+1,groundY+5,pose==='sit'?18:32,4,'#382c4566');
+   g.save();g.translate(Math.round(px*S)/S,Math.round(py*S)/S);g.scale(facing,1);paintCat(pose,n);g.restore();
+  }
   if(action==='sleep'&&!reduced){for(let i=0;i<2;i++){let z=(t*6+i*12)%25,x=px+35+z*.35,y=py-25-z;l(x,y,x+3,y,'#ebd6c4aa');l(x+3,y,x,y+3,'#ebd6c4aa');l(x,y+3,x+3,y+3,'#ebd6c4aa')}}
   if(action==='drink'&&!moving){let a=2+(t*4)%4;e(75,242,a,1,'#d2e8e655')}
   // Daylight, dusk and dawn have different ambient color and window light.
